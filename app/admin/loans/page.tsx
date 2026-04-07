@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import LoansPage from "@/app/components/LoansPage";
-import { INITIAL_MEMBERS, INITIAL_LOANS, calcOutstanding } from "@/utils/data";
-import type { Loan } from "@/utils/data";
+import { INITIAL_MEMBERS, INITIAL_LOANS, calcOutstanding, calcPaidEmis } from "@/utils/data";
+import type { Loan, Contribution } from "@/utils/data";
 import DashboardShell from "@/app/components/DashboardShell";
 
 export default function LoansRoute() {
@@ -11,6 +11,7 @@ export default function LoansRoute() {
 
   const [loans, setLoans] = useState<Loan[]>(INITIAL_LOANS);
   const [loading, setLoading] = useState(true);
+  const [contributions, setContributions] = useState<Contribution[]>([]);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstLoad = useRef(true);
@@ -19,9 +20,10 @@ export default function LoansRoute() {
   useEffect(() => {
     async function load() {
       try {
-        const [membersRes, loansRes] =  await Promise.all([
+        const [membersRes, loansRes, contribRes] =  await Promise.all([
           fetch("/api/members"),  
           fetch("/api/loans"),
+          fetch("/api/contributions"),
       ]);
  
         if (loansRes.ok) {
@@ -31,7 +33,11 @@ export default function LoansRoute() {
         if (membersRes.ok) {
           const data = await membersRes.json();
           if (Array.isArray(data) && data.length > 0) setMembers(data);
-      }
+        }
+        if (contribRes.ok) {
+          const data = await contribRes.json();
+          if (Array.isArray(data) && data.length > 0) setContributions(data);
+        }
 
       } catch (err) {
         console.error("Failed to load loans:", err);
@@ -120,6 +126,7 @@ export default function LoansRoute() {
           setLoans={handleSetLoans}
           onDelete={handleDelete}
           onRecordEmi={handleRecordEmi} 
+          contributions={contributions}
         />
       </div>
     </DashboardShell>

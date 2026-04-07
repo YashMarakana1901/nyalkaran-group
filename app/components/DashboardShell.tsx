@@ -7,10 +7,11 @@ import Sidebar from "@/app/components/Sidebar";
 const ALL_NAV = [
   { href: "/admin/dashboard",     icon: "📊", label: "Dashboard" },
   { href: "/admin/members",       icon: "👥", label: "Members" },
-  { href: "/admin/contributions", icon: "💰", label: "Contributions" },
+  { href: "/admin/collection",     icon: "💰", label: "Collection Portal" },
   { href: "/admin/loans",         icon: "🏦", label: "Loans" },
-  { href: "/admin/payments",      icon: "💳", label: "Monthly Payments" },
   { href: "/admin/reports",       icon: "📈", label: "Reports" },
+  { href: "/admin/expenses",      icon: "💸", label: "Expenses" },
+  { href: "/admin/members",        icon: "👥", label: "Members" },
 //   { href: "/user/dashboard",      icon: "🏠", label: "My Dashboard" },
 //   { href: "/user/mycontrib",      icon: "💰", label: "My Payments" },
 //   { href: "/user/myloan",         icon: "🏦", label: "My Loan" },

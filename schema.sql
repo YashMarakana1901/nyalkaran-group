@@ -23,7 +23,17 @@ CREATE TABLE IF NOT EXISTS contributions (
   id          SERIAL PRIMARY KEY,
   "memberId"  INTEGER REFERENCES members(id),
   amount      NUMERIC,
-  date        TEXT,
+  emi         NUMERIC,
+  interest    NUMERIC,
   month       TEXT,
-  status      TEXT
+  paid        BOOLEAN DEFAULT false,
+  "paidDate"  TEXT
+);
+
+CREATE TABLE IF NOT EXISTS expenses (
+  id          SERIAL PRIMARY KEY,
+  amount      NUMERIC NOT NULL,
+  date        TEXT NOT NULL,
+  note        TEXT,
+  category    TEXT
 );

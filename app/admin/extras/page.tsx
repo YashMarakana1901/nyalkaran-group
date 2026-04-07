@@ -65,7 +65,7 @@ export function MonthlyPaymentsPage({
     .map(m => {
       const contrib = contributions.find(c => c.memberId === m.id && c.month === selMonth);
       const loan = activeLoans.find(l => l.memberId === m.id);
-      const interest = loan ? calcMonthlyInterest(loan) : 0;
+      const interest = loan ? calcMonthlyInterest(loan, selMonth) : 0;
       const totalDue = (contrib?.amount || m.monthlyContrib) + (loan ? loan.emiAmount + interest : 0);
       return { member: m, contrib, loan, interest, totalDue, contribPaid: contrib?.paid || false };
     });
@@ -242,7 +242,7 @@ export function MonthlyPaymentsPage({
                   </div>
                   <div className="px-4 py-3 flex justify-between border-b">
                     <div>
-                      <span className="text-gray-600">Interest ({payModal.loan.interestRate}%)</span>
+                      <span className="text-gray-600">Interest ({today().slice(0,7) >= "2026-04" ? "1.0" : "1.5"}%)</span>
                       <div className="text-xs text-gray-400">on {fmt(calcOutstanding(payModal.loan))}</div>
                     </div>
                     <span className="font-semibold text-rose-600">{fmt(payModal.interest)}</span>
@@ -283,7 +283,8 @@ export function ReportsPage({ members, contributions, loans }: ReportsPageProps)
   const activeLoans = loans.filter(l => l.status === "active");
   const closedLoans = loans.filter(l => l.status === "closed");
   const totalOut = activeLoans.reduce((acc, l) => acc + calcOutstanding(l), 0);
-  const totalMonthlyInt = activeLoans.reduce((acc, l) => acc + calcMonthlyInterest(l), 0);
+  const currentMonth = today().slice(0, 7);
+  const totalMonthlyInt = activeLoans.reduce((acc, l) => acc + calcMonthlyInterest(l, currentMonth), 0);
 
   return (
     <div className="space-y-6">
@@ -326,7 +327,7 @@ export function ReportsPage({ members, contributions, loans }: ReportsPageProps)
             {loans.map(l => {
               const m = members.find(x => x.id === l.memberId);
               const out = calcOutstanding(l);
-              const int = calcMonthlyInterest(l);
+              const int = calcMonthlyInterest(l, currentMonth);
               return (
                 <div key={l.id} className="py-2 border-b last:border-0">
                   <div className="flex justify-between items-start mb-1">

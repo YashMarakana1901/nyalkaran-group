@@ -4,9 +4,26 @@ import pool from "@/lib/db";
 export async function GET() {
   try {
     const { rows } = await pool.query(`
-      SELECT * FROM members ORDER BY id ASC
+      SELECT 
+        id, 
+        name, 
+        phone, 
+        "joinDate", 
+        active, 
+        "monthlyContrib"
+      FROM members ORDER BY id ASC
     `);
-    return NextResponse.json(rows);
+
+    const mapped = rows.map(r => ({
+      id: Number(r.id),
+      name: r.name,
+      phone: r.phone,
+      joinDate: r.joinDate,
+      active: r.active,
+      monthlyContrib: Number(r.monthlyContrib)
+    }));
+
+    return NextResponse.json(mapped);
   } catch (err) {
     console.error("GET /api/members error:", err);
     return NextResponse.json({ error: "Failed to read members" }, { status: 500 });
@@ -26,7 +43,7 @@ export async function POST(req: NextRequest) {
         `INSERT INTO members (id, name, phone, "joinDate", active, "monthlyContrib")
          VALUES ($1, $2, $3, $4, $5, $6)`,
         [
-          String(m.id),         // cast to string — pg handles bigint safely
+          Number(m.id),         // cast to string — pg handles bigint safely
           m.name,
           m.phone ?? null,
           m.joinDate ?? null,

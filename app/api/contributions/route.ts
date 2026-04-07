@@ -1,25 +1,35 @@
+// /api/contributions/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 
 export async function GET() {
   try {
     const { rows } = await pool.query(`
-      SELECT c.*, m.name as member_name
+      SELECT 
+        c.id,
+        c."memberId",
+        c.month,
+        c.amount,
+        c.emi,
+        c.interest,
+        c.paid,
+        c."paidDate",
+        m.name as member_name
       FROM contributions c
       LEFT JOIN members m ON m.id = c."memberId"
       ORDER BY c.id ASC
     `);
 
-    const mapped = rows.map(c => ({
-      id: Number(c.id),
-      memberId: Number(c.memberId),
-      name: c.member_name ?? null,
-      month: c.month ?? null,
-      amount: Number(c.amount ?? 0),
-      emi: Number(c.emi ?? 0),
-      interest: Number(c.interest ?? 0),
-      paid: Boolean(c.paid),
-      paidDate: c.paidDate ?? null,
+    const mapped = rows.map(r => ({
+      id: Number(r.id),
+      memberId: Number(r.memberId),   // ← Number() so it matches members array
+      name: r.member_name ?? null,
+      month: r.month ?? null,
+      amount: Number(r.amount ?? 0),
+      emi: Number(r.emi ?? 0),
+      interest: Number(r.interest ?? 0),
+      paid: Boolean(r.paid),
+      paidDate: r.paidDate ?? null,   // ← quoted column comes back as paidDate ✓
     }));
 
     return NextResponse.json(mapped);
@@ -42,13 +52,13 @@ export async function POST(req: NextRequest) {
         `INSERT INTO contributions (id, "memberId", amount, emi, interest, month, paid, "paidDate")
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [
-          String(c.id),
-          String(c.memberId),
-          c.amount ?? 0,
-          c.emi ?? 0,
-          c.interest ?? 0,
+          Number(c.id),
+          Number(c.memberId),
+          Number(c.amount ?? 0),
+          Number(c.emi ?? 0),
+          Number(c.interest ?? 0),
           c.month ?? null,
-          c.paid ?? false,
+          Boolean(c.paid ?? false),
           c.paidDate ?? null,
         ]
       );
@@ -64,6 +74,7 @@ export async function POST(req: NextRequest) {
     client.release();
   }
 }
+
 
 // import { NextRequest, NextResponse } from "next/server";
 // import fs from "fs";

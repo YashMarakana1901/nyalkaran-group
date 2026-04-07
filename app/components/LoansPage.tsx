@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { Badge, Modal, Btn, Input, Select, ProgressBar, SectionHeader } from "../components/UI";
-import { fmt, calcOutstanding, calcMonthlyInterest, today } from '@/utils/data';
+import { fmt, calcOutstanding, calcMonthlyInterest, today, getInterestRate, calcPaidEmis } from '@/utils/data';
 
 type Loan = {
   id: number;
   memberId: number;
   amount: number;
   date: string;
+  startDate?: string;   // Added to match API
   status: "active" | "closed";
   interestRate: number;
   emiAmount: number;
@@ -34,12 +35,13 @@ type EditFormState = Partial<Loan> & { date?: string };
 interface LoansPageProps {
   members: Member[];
   loans: Loan[];
-  setLoans: React.Dispatch<React.SetStateAction<Loan[]>>;
-  onDelete?: (id: number) => void;   // ← add
-  onRecordEmi?: (id: number) => void;  // ← add
+  setLoans: (updater: any) => void;
+  onDelete?: (id: number) => void;
+  onRecordEmi?: (id: number) => void;
+  contributions?: any[];
 }
 
-export default function LoansPage({ members, loans, setLoans, onDelete, onRecordEmi }: LoansPageProps) {
+export default function LoansPage({ members, loans, setLoans, onDelete, onRecordEmi, contributions = [] }: LoansPageProps) {
   const [addOpen, setAddOpen] = useState(false);
   const [emiTarget, setEmiTarget] = useState<Loan | null>(null);
   const [editTarget, setEditTarget] = useState<Loan | null>(null);
@@ -68,13 +70,13 @@ export default function LoansPage({ members, loans, setLoans, onDelete, onRecord
   const addLoan = () => {
     const amt = Number(form.amount), emi = Number(form.emiAmount);
     if (!form.memberId || !amt || !emi) return;
-    setLoans(p => [...p, {
+    setLoans((p: any) => [...p, {
       id: Date.now(),
       memberId: Number(form.memberId),
       amount: amt,
       date: form.date,
       status: "active",
-      interestRate: 1.5,
+      interestRate: getInterestRate(form.date || today()),
       emiAmount: emi,   // user can still override
       paidEmis: 0
     }]);
@@ -89,7 +91,7 @@ export default function LoansPage({ members, loans, setLoans, onDelete, onRecord
       return {
         ...l,
         paidEmis: newPaid,
-        status: calcOutstanding({ ...l, paidEmis: newPaid }) <= 0 ? "closed" : "active"
+        status: (calcOutstanding({ ...l, paidEmis: newPaid }) <= 0 ? "closed" : "active") as "active" | "closed"
       };
     });
   
@@ -103,7 +105,7 @@ export default function LoansPage({ members, loans, setLoans, onDelete, onRecord
   };
 
   const saveEdit = () => {
-    setLoans(p => p.map(l => l.id === editTarget?.id ? {
+    setLoans((p: any) => p.map((l: any) => l.id === editTarget?.id ? {
       ...l,
       amount: Number(editForm.amount),
       emiAmount: Number(editForm.emiAmount),
@@ -115,7 +117,8 @@ export default function LoansPage({ members, loans, setLoans, onDelete, onRecord
   };
 
   const selectedMember = members.find(m => m.id == Number(form.memberId));
-  const estInterest = Number(form.amount) > 0 ? Math.round(Number(form.amount) * 0.015) : 0;
+  const currentRate = getInterestRate(form.date || today());
+  const estInterest = Number(form.amount) > 0 ? Math.round(Number(form.amount) * (currentRate / 100)) : 0;
   const estTotal = (selectedMember?.monthlyContrib || 0) + Number(form.emiAmount || 0) + estInterest;
 
   return (
@@ -130,8 +133,13 @@ export default function LoansPage({ members, loans, setLoans, onDelete, onRecord
       {/* Loan Cards */}
       <div className="space-y-4">
         {loans.map(l => {
-          const m = members.find(x => x.id === l.memberId);
-          const outstanding = calcOutstanding(l);
+          const m = members.find(x => Number(x.id) === Number(l.memberId));
+          // Calculate paid EMIs from contributions history
+          const paidEmis = contributions.length > 0 
+            ? calcPaidEmis(l, contributions) 
+            : (l.paidEmis || 0);
+
+          const outstanding = calcOutstanding({ ...l, paidEmis });
           const monthlyInt = calcMonthlyInterest(l);
           const memberContrib = Number(m?.monthlyContrib) || 0;
           const totalMonthly = memberContrib + Number(l.emiAmount) + monthlyInt;
@@ -149,7 +157,7 @@ export default function LoansPage({ members, loans, setLoans, onDelete, onRecord
                     <span className="font-bold text-gray-800 text-base">{m?.name}</span>
                     <Badge text={l.status} color={l.status === "active" ? "amber" : "green"} />
                   </div>
-                  <div className="text-xs text-gray-400">Issued {l.date} · {l.interestRate}%/month interest</div>
+                  <div className="text-xs text-gray-400">Issued {l.startDate || l.date} · {getInterestRate(l.startDate || l.date || today())}%/month interest</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="text-right">
@@ -178,7 +186,7 @@ export default function LoansPage({ members, loans, setLoans, onDelete, onRecord
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                 {[
                   { label: "Outstanding", val: fmt(outstanding), col: "text-amber-600" },
-                  { label: "EMIs Paid", val: `${l.paidEmis} / ${totalMonths}`, col: "text-emerald-600" },
+                  { label: "EMIs Paid", val: `${paidEmis} / ${totalMonths}`, col: "text-emerald-600" },
                   { label: "EMI Amount", val: fmt(l.emiAmount), col: "text-indigo-600" },
                   { label: "Interest/mo", val: fmt(monthlyInt), col: "text-rose-600" },
                 ].map(s => (
@@ -271,7 +279,7 @@ export default function LoansPage({ members, loans, setLoans, onDelete, onRecord
         <Modal title="Record EMI Payment" onClose={() => setEmiTarget(null)}>
           <div className="space-y-4">
             <div className="bg-emerald-50 rounded-xl p-4 space-y-2 text-sm">
-              <div className="font-bold text-gray-800 mb-2">{members.find(m => m.id === emiTarget.memberId)?.name}</div>
+              <div className="font-bold text-gray-800 mb-2">{members.find(m => Number(m.id) === Number(emiTarget.memberId))?.name}</div>
               <div className="grid grid-cols-2 gap-2">
                 <div><span className="text-gray-500">EMI Amount: </span><span className="font-bold">{fmt(emiTarget.emiAmount)}</span></div>
                 <div><span className="text-gray-500">Interest: </span><span className="font-bold text-rose-600">{fmt(calcMonthlyInterest(emiTarget))}</span></div>
@@ -289,7 +297,7 @@ export default function LoansPage({ members, loans, setLoans, onDelete, onRecord
 
       {/* Edit Loan Modal */}
       {editTarget && (
-        <Modal title={`Edit Loan — ${members.find(m => m.id === editTarget.memberId)?.name}`} onClose={() => setEditTarget(null)}>
+        <Modal title={`Edit Loan — ${members.find(m => Number(m.id) === Number(editTarget.memberId))?.name}`} onClose={() => setEditTarget(null)}>
           <div className="space-y-3">
             {(["amount", "emiAmount", "interestRate", "paidEmis", "date"] as (keyof EditFormState)[]).map(k => (
               <Input key={k} label={k} type={typeof editForm[k] === 'number' ? "number" : "date"} value={editForm[k] || ""} onChange={ef(k)} />

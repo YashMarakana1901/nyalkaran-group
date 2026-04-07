@@ -93,7 +93,17 @@ export function Input({ label, hint, ...props }: InputProps) {
   return (
     <div>
       {label && <label className="text-sm font-medium text-gray-700 block mb-1">{label}</label>}
-      <input className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent" {...props} />
+      <input 
+        className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent" 
+        {...props} 
+        min={props.type === "number" ? 0 : props.min}
+        onKeyDown={(e) => {
+          if (props.type === "number" && (e.key === "-" || e.key === "e")) {
+            e.preventDefault();
+          }
+          if (props.onKeyDown) props.onKeyDown(e);
+        }}
+      />
       {hint && <p className="text-xs text-gray-400 mt-1">{hint}</p>}
     </div>
   );

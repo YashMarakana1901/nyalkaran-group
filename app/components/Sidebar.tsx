@@ -7,10 +7,10 @@ import { useRouter } from "next/navigation";
 
 const ADMIN_NAV = [
   { href: "/admin/dashboard",      icon: "📊", label: "Dashboard" },
-  { href: "/admin/contributions",  icon: "💰", label: "Contributions" },
+  { href: "/admin/collection",     icon: "💰", label: "Collection Portal" },
   { href: "/admin/loans",          icon: "🏦", label: "Loans" },
-  { href: "/admin/payments",       icon: "💳", label: "Monthly Payments" },
   { href: "/admin/reports",        icon: "📈", label: "Reports" },
+  { href: "/admin/expenses",       icon: "💸", label: "Expenses" },
   { href: "/admin/members",        icon: "👥", label: "Members" },
 ];
 

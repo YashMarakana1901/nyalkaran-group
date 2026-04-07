@@ -19,11 +19,14 @@ export interface Member {
   export interface Contribution {
     id: number;
     memberId: number;
-    name: ReactNode;
-    month: string; // Format: "YYYY-MM"
+    month: string;
+    emi?: number;
+    interest?: number;
+    name?: string | null;
     amount: number;
     paid: boolean;
-    paidDate: string | null; // Format: "YYYY-MM-DD" or null
+    paidDate: string | null;
+    interestRate?: number;
   }
   
   export interface Loan {
@@ -84,19 +87,29 @@ export interface Member {
     },
     {
       start: "2025-05",
-      end: "2026-02",
+      end: "2099-12", // Open-ended — covers all future months at ₹1500
       amount: 1500,
     },
   ];
   
+  // Dynamically generate all months from the start date up to today
+  const genMonths = (start: string): string[] => {
+    const result: string[] = [];
+    const now = new Date();
+    const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    let [y, m] = start.split("-").map(Number);
+    while (true) {
+      const ym = `${y}-${String(m).padStart(2, "0")}`;
+      result.push(ym);
+      if (ym >= currentYM) break;
+      m++;
+      if (m > 12) { m = 1; y++; }
+    }
+    return result;
+  };
+
   export const genContributions = (members: Member[]): Contribution[] => {
-    const months: string[] = [
-      "2024-03", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08",
-      "2024-09", "2024-10", "2024-11", "2024-12",
-      "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06",
-      "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12",
-      "2026-01", "2026-02"
-    ];
+    const months: string[] = genMonths("2024-03");
   
     const contributions: Contribution[] = [];
     let id = 1;
@@ -113,6 +126,9 @@ export interface Member {
           amount,
           paid: false,
           paidDate: null,
+          name: undefined,
+          emi: 0,
+          interest: 0
         });
       });
     });
@@ -140,6 +156,13 @@ export interface Member {
   
   export const today = (): string => new Date().toISOString().split("T")[0];
   
+  export const getInterestRate = (month: string): number => {
+    // Up to March 2026: 1.5%. April 2026 onwards: 1%
+    if (!month) return 1.0;
+    if (month <= "2026-03") return 1.5;
+    return 1.0;
+  };
+  
   // In utils/data.ts — add totalPaidAmount field support
   export const calcOutstanding = (loan: any): number => {
     // If totalPaidAmount is tracked, use direct subtraction
@@ -156,8 +179,19 @@ export interface Member {
   };
 
 
-  export const calcMonthlyInterest = (loan: any): number => {
+  export const calcPaidEmis = (loan: any, contributions: any[]): number => {
+    if (!loan || !contributions) return 0;
+    return contributions.filter(c => 
+      Number(c.memberId) === Number(loan.memberId) && 
+      c.paid && 
+      Number(c.emi || 0) > 0
+    ).length;
+  };
+
+  export const calcMonthlyInterest = (loan: any, month?: string): number => {
     const balance = calcOutstanding(loan);
-    return Math.round(balance * (loan.interestRate / 100));
+    const targetMonth = month || today().slice(0, 7);
+    const rate = getInterestRate(targetMonth);
+    return Math.round(balance * (rate / 100));
   };
   

@@ -1,19 +1,18 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import ContributionsPage from "@/app/components/ContributionsPage";
-import { INITIAL_MEMBERS, genContributions, calcOutstanding } from "@/utils/data";
+import CollectionPortal from "@/app/components/CollectionPortal";
+import { INITIAL_MEMBERS, genContributions, calcOutstanding, calcMonthlyInterest } from "@/utils/data";
 import DashboardShell from "@/app/components/DashboardShell";
 
 export default function ContributionsRoute() {
   const [members, setMembers] = useState(INITIAL_MEMBERS);
-
   const [contributions, setContributions] = useState(() => genContributions(INITIAL_MEMBERS));
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstLoad = useRef(true);
-  const [loans, setLoans] = useState<any[]>([]);  // start empty, load from API
+  const [loans, setLoans] = useState<any[]>([]);
 
 
   // Load from API on mount
@@ -26,7 +25,6 @@ export default function ContributionsRoute() {
         fetch("/api/contributions"),
         fetch("/api/loans"),
       ]);
-
       if (membersRes.ok) {
         const data = await membersRes.json();
         if (Array.isArray(data) && data.length > 0) setMembers(data);
@@ -52,50 +50,49 @@ export default function ContributionsRoute() {
     }
     init();
   }, [loadData]);
+
   
   // ── Refetch when tab becomes visible (user switches back from Loans page) ──
   useEffect(() => {
-    const onFocus = () => {
-      if (!isFirstLoad.current) loadData();
-    };
+    const onFocus = () => { if (!isFirstLoad.current) loadData(); };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [loadData]);
 
   // 3. Fix the prefill useEffect — also clear EMI/interest when loan is deleted
+  // In ContributionsRoute, the loans prefill useEffect needs a guard:
   useEffect(() => {
     if (isFirstLoad.current) return;
-
-    setContributions(prev => prev.map(c => {
-      const loan = loans.find((l: any) => l.memberId === c.memberId && l.status === "active");
-
-      // ── Loan was deleted/closed — clear EMI & interest ──
+    // Add an extra guard: only run if loans actually have data
+    if (loans.length === 0) return;   // ← add this line
+    
+    setContributions((prev: any[]) => prev.map((c: any) => {
+      const loan = loans.find((l: any) => 
+        l.memberId === c.memberId && 
+        l.status === "active" &&
+        c.month >= (l.startDate || l.date || "").slice(0, 7)
+      );
       if (!loan) {
-        if (!c.emi && !c.interest) return c; // already clear
+        if (!c.emi && !c.interest) return c;
         return { ...c, emi: 0, interest: 0 };
       }
-
-      // ── Loan exists — prefill if 0 or undefined ──
       const needsEmi = !c.emi || c.emi === 0;
       const needsInterest = !c.interest || c.interest === 0;
       if (!needsEmi && !needsInterest) return c;
-
       return {
         ...c,
         emi: needsEmi ? loan.emiAmount : c.emi,
-        interest: needsInterest ? Math.round(
-          calcOutstanding(loan) * (loan.interestRate / 100)
-        ) : c.interest,
+        interest: needsInterest ? calcMonthlyInterest(loan, c.month) : c.interest,
       };
     }));
-  }, [loans]); // ← runs every time loans changes, including after delete
+  }, [loans]);
 
-  // Save function
+  
   // Add loans save to the existing save function — replace save():
-  const save = useCallback(async (contribData: typeof contributions, loansData?: typeof loans) => {
+    const save = useCallback(async (contribData: typeof contributions, loansData?: typeof loans) => {
     setSaveStatus("saving");
     try {
-      const saves = [
+      const saves: Promise<Response>[] = [
         fetch("/api/contributions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -118,17 +115,29 @@ export default function ContributionsRoute() {
     saveTimer.current = setTimeout(() => setSaveStatus("idle"), 2000);
   }, []);
 
+  const contributionsRef = useRef(contributions);
+  contributionsRef.current = contributions;
+
+  useEffect(() => {
+    if (isFirstLoad.current) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      save(contributionsRef.current);
+    }, 800);
+  }, [contributions, save]);
+
+
   // Add loans setter that also saves:
-  const handleSetLoans = useCallback((updater: any) => {
+   const handleSetLoans = useCallback((updater: any) => {
     setLoans((prev: any) => {
       const next = typeof updater === "function" ? updater(prev) : updater;
       if (!isFirstLoad.current) {
         if (saveTimer.current) clearTimeout(saveTimer.current);
-        saveTimer.current = setTimeout(() => save(contributions, next), 800);
+        saveTimer.current = setTimeout(() => save(contributionsRef.current, next), 800);
       }
       return next;
     });
-  }, [save, contributions]);
+  }, [save]);
 
   // Manual save button handler — saves current state
   const handleSave = useCallback(() => {
@@ -144,13 +153,13 @@ export default function ContributionsRoute() {
   }
 
   return (
-    <DashboardShell>
-      <ContributionsPage
+   <DashboardShell>
+      <CollectionPortal
         members={members}
         contributions={contributions}
         setContributions={setContributions}
         loans={loans}
-        setLoans={handleSetLoans}   // ← add
+        setLoans={handleSetLoans}
         onSave={handleSave}
         saveStatus={saveStatus}
       />

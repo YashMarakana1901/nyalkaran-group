@@ -4,10 +4,30 @@ import pool from "@/lib/db";
 export async function GET() {
   try {
     const { rows } = await pool.query(`
-      SELECT * FROM loans ORDER BY id ASC
+      SELECT 
+        id, 
+        "memberId", 
+        amount, 
+        "interestRate", 
+        "startDate", 
+        status, 
+        "emiAmount"
+      FROM loans ORDER BY id ASC
     `);
-    return NextResponse.json(rows);
-  } catch {
+    
+    const mapped = rows.map(r => ({
+      id: r.id,
+      memberId: Number(r.memberId),
+      amount: Number(r.amount),
+      interestRate: Number(r.interestRate),
+      startDate: r.startDate,
+      status: r.status,
+      emiAmount: Number(r.emiAmount)
+    }));
+
+    return NextResponse.json(mapped);
+  } catch (err) {
+    console.error("GET /api/loans error:", err);
     return NextResponse.json({ error: "Failed to read loans" }, { status: 500 });
   }
 }

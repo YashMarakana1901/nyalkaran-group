@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Badge, StatCard, SectionHeader } from '@/app/components/UI';
-import { fmt, calcOutstanding, calcMonthlyInterest } from '@/utils/data';
+import { fmt, calcOutstanding, calcMonthlyInterest, today, getInterestRate } from '@/utils/data';
 
 interface Member {
   id: number;
@@ -42,7 +42,8 @@ export default function ReportsPage({ members, contributions, loans }: ReportsPa
   const activeLoans = loans.filter(l => l.status === "active");
   const closedLoans = loans.filter(l => l.status === "closed");
   const totalOut = activeLoans.reduce((acc, l) => acc + calcOutstanding(l), 0);
-  const totalMonthlyInt = activeLoans.reduce((acc, l) => acc + calcMonthlyInterest(l), 0);
+  const currentMonth = today().slice(0, 7);
+  const totalMonthlyInt = activeLoans.reduce((acc, l) => acc + calcMonthlyInterest(l, currentMonth), 0);
 
   return (
     <div className="space-y-6">
@@ -90,13 +91,13 @@ export default function ReportsPage({ members, contributions, loans }: ReportsPa
             {loans.map(l => {
               const m = members.find(x => x.id === l.memberId);
               const out = calcOutstanding(l);
-              const int = calcMonthlyInterest(l);
+              const int = calcMonthlyInterest(l, currentMonth);
               return (
                 <div key={l.id} className="py-2 border-b last:border-0">
                   <div className="flex justify-between items-start mb-1">
                     <div>
                       <div className="text-sm font-medium text-gray-800">{m?.name}</div>
-                      <div className="text-xs text-gray-400">Issued {l.date} · {l.interestRate}%/mo</div>
+                      <div className="text-xs text-gray-400">Issued {l.date} · {getInterestRate(currentMonth)}%/mo</div>
                     </div>
                     <Badge text={l.status} color={l.status === "active" ? "amber" : "green"} />
                   </div>

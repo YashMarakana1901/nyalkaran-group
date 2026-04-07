@@ -40,10 +40,13 @@ export default function AdminDashboard() {
         load();
     }, []);
 
-    const totalCollected = contributions.filter(c => c.paid).reduce((acc, c) => acc + c.amount, 0);
+    const totalCollected = contributions.filter(c => c.paid).reduce(
+        (acc, c) => acc + (c.amount || 0) + (c.emi || 0) + (c.interest || 0), 0
+      );
     const activeLoans = loans.filter((l: any) => l.status === "active");
     const totalLoanOut = activeLoans.reduce((acc: number, l: any) => acc + calcOutstanding(l), 0);
-    const totalMonthlyInterest = activeLoans.reduce((acc: number, l: any) => acc + calcMonthlyInterest(l), 0);
+    const currentMonth = new Date().toISOString().slice(0, 7);
+    const totalMonthlyInterest = activeLoans.reduce((acc: number, l: any) => acc + calcMonthlyInterest(l, currentMonth), 0);
     const pendingAmt = contributions.filter(c => !c.paid).reduce((acc, c) => acc + c.amount, 0);
     const pendingCount = contributions.filter(c => !c.paid).length;
     const availableBalance = totalCollected - totalLoanOut;
@@ -95,9 +98,9 @@ export default function AdminDashboard() {
                                 </thead>
                                 <tbody>
                                     {activeLoans.map((l: any) => {
-                                        const m = members.find((x: any) => x.id === l.memberId);
+                                        const m = members.find((x: any) => Number(x.id) === Number(l.memberId));
                                         const contrib = Number(m?.monthlyContrib) || 0;
-                                        const interest = calcMonthlyInterest(l);
+                                        const interest = calcMonthlyInterest(l, currentMonth);
                                         const total = contrib + Number(l.emiAmount) + interest;
                                         return (
                                             <tr key={l.id} className="border-b border-gray-200 last:border-0 hover:bg-amber-50/40 transition-colors">
@@ -175,9 +178,9 @@ export default function AdminDashboard() {
                                     return (
                                         <div key={c.id} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">
                                             <div className="flex items-center gap-2">
-                                                <div className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-xs">{c?.name?.[0]}</div>
+                                                <div className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-xs">{m?.name?.[0]}</div>
                                                 <div>
-                                                    <span className="text-sm font-medium text-gray-800">{c?.name}</span>
+                                                    <span className="text-sm font-medium text-gray-800">{m?.name}</span>
                                                     <span className="text-xs text-gray-400 ml-2">{c.month}</span>
                                                 </div>
                                             </div>

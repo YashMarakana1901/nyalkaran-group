@@ -1,6 +1,6 @@
 import React from 'react';
 import { Badge, ProgressBar, InfoRow, SectionHeader } from '@/app/components/UI';
-import { fmt, monthName, calcOutstanding, calcMonthlyInterest } from "@/utils/data";
+import { fmt, monthName, calcOutstanding, calcMonthlyInterest, today } from "@/utils/data";
 
 // ─── TYPES ─────────────────────────────────────────────────────────────────────
 type User = {
@@ -51,7 +51,7 @@ export function UserDashboard({ user, members, contributions, loans }: UserDashb
   const myLoan = loans.find(l => l.memberId === user.memberId && l.status === "active");
   const totalPaid = myContribs.filter(c => c.paid).reduce((a, c) => a + c.amount, 0);
   const pendingCount = myContribs.filter(c => !c.paid).length;
-  const monthlyInterest = myLoan ? calcMonthlyInterest(myLoan) : 0;
+  const monthlyInterest = myLoan ? calcMonthlyInterest(myLoan, today().slice(0, 7)) : 0;
   const totalMonthlyDue = (me?.monthlyContrib || 0) + (myLoan ? myLoan.emiAmount + monthlyInterest : 0);
 
   return (
