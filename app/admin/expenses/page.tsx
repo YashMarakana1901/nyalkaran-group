@@ -6,19 +6,21 @@ import ExpensesPage from "@/app/components/ExpensesPage";
 
 export default function AdminExpenses() {
   const [expenses, setExpenses] = useState<any[]>([]);
+  const [members, setMembers] = useState<{ id: number; name: string }[]>([]);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function load() {
       try {
-        const res = await fetch("/api/expenses");
-        if (res.ok) {
-          const data = await res.json();
-          setExpenses(data);
-        }
+        const [expRes, memRes] = await Promise.all([
+          fetch("/api/expenses"),
+          fetch("/api/members"), // your existing members API
+        ]);
+        if (expRes.ok) setExpenses(await expRes.json());
+        if (memRes.ok) setMembers(await memRes.json());
       } catch (err) {
-        console.error("Failed to load expenses:", err);
+        console.error("Failed to load:", err);
       } finally {
         setLoading(false);
       }
@@ -40,7 +42,7 @@ export default function AdminExpenses() {
       } else {
         setSaveStatus("error");
       }
-    } catch (err) {
+    } catch {
       setSaveStatus("error");
     }
   };
@@ -60,6 +62,7 @@ export default function AdminExpenses() {
       <ExpensesPage
         expenses={expenses}
         setExpenses={setExpenses}
+        members={members}
         onSave={handleSave}
         saveStatus={saveStatus}
       />

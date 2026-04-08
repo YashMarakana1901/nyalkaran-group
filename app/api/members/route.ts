@@ -5,28 +5,26 @@ export async function GET() {
   try {
     const { rows } = await pool.query(`
       SELECT 
-        id, 
-        name, 
-        phone, 
-        "joinDate", 
-        active, 
-        "monthlyContrib"
-      FROM members ORDER BY id ASC
+        id, name, phone, "joinDate", active, "monthlyContrib",
+        "leftDate", "leftReason", "refundAmount", "refundPaid", "refundDate"
+      FROM public.members ORDER BY id ASC
     `);
-
-    const mapped = rows.map(r => ({
+    return NextResponse.json(rows.map(r => ({
       id: Number(r.id),
       name: r.name,
       phone: r.phone,
       joinDate: r.joinDate,
       active: r.active,
-      monthlyContrib: Number(r.monthlyContrib)
-    }));
-
-    return NextResponse.json(mapped);
+      monthlyContrib: Number(r.monthlyContrib),
+      leftDate: r.leftDate ?? undefined,
+      leftReason: r.leftReason ?? undefined,
+      refundAmount: r.refundAmount ? Number(r.refundAmount) : undefined,
+      refundPaid: r.refundPaid ?? undefined,
+      refundDate: r.refundDate ?? undefined,
+    })));
   } catch (err) {
     console.error("GET /api/members error:", err);
-    return NextResponse.json({ error: "Failed to read members" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to read members", detail: String(err) }, { status: 500 });
   }
 }
 
@@ -34,21 +32,37 @@ export async function POST(req: NextRequest) {
   const client = await pool.connect();
   try {
     const body = await req.json();
-
     await client.query("BEGIN");
-    await client.query("DELETE FROM members");
 
     for (const m of body) {
       await client.query(
-        `INSERT INTO members (id, name, phone, "joinDate", active, "monthlyContrib")
-         VALUES ($1, $2, $3, $4, $5, $6)`,
+        `INSERT INTO public.members (
+          id, name, phone, "joinDate", active, "monthlyContrib",
+          "leftDate", "leftReason", "refundAmount", "refundPaid", "refundDate"
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+        ON CONFLICT (id) DO UPDATE SET
+          name             = EXCLUDED.name,
+          phone            = EXCLUDED.phone,
+          "joinDate"       = EXCLUDED."joinDate",
+          active           = EXCLUDED.active,
+          "monthlyContrib" = EXCLUDED."monthlyContrib",
+          "leftDate"       = EXCLUDED."leftDate",
+          "leftReason"     = EXCLUDED."leftReason",
+          "refundAmount"   = EXCLUDED."refundAmount",
+          "refundPaid"     = EXCLUDED."refundPaid",
+          "refundDate"     = EXCLUDED."refundDate"`,
         [
-          Number(m.id),         // cast to string — pg handles bigint safely
+          Number(m.id),
           m.name,
           m.phone ?? null,
           m.joinDate ?? null,
           m.active ?? true,
-          m.monthlyContrib ?? 0,
+          m.monthlyContrib ?? 1500,
+          m.leftDate ?? null,
+          m.leftReason ?? null,
+          m.refundAmount ? Number(m.refundAmount) : null,
+          m.refundPaid ?? null,
+          m.refundDate ?? null,
         ]
       );
     }
@@ -58,43 +72,8 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     await client.query("ROLLBACK");
     console.error("POST /api/members error:", err);
-    return NextResponse.json({ error: "Failed to save members" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to save members", detail: String(err) }, { status: 500 });
   } finally {
     client.release();
   }
 }
-
-
-// import { NextRequest, NextResponse } from "next/server";
-// import fs from "fs";
-// import path from "path";
-
-// const DB_PATH = path.join(process.cwd(), "data", "members.json");
-
-// function ensureDB() {
-//   const dir = path.join(process.cwd(), "data");
-//   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-//   if (!fs.existsSync(DB_PATH)) fs.writeFileSync(DB_PATH, "[]");
-// }
-
-// export async function GET() {
-//   try {
-//     ensureDB();
-//     const raw = fs.readFileSync(DB_PATH, "utf-8");
-//     return NextResponse.json(JSON.parse(raw));
-//   } catch {
-//     return NextResponse.json({ error: "Failed to read members" }, { status: 500 });
-//   }
-// }
-
-// export async function POST(req: NextRequest) {
-//   try {
-//     ensureDB();
-//     const body = await req.json();
-//     fs.writeFileSync(DB_PATH, JSON.stringify(body, null, 2));
-//     return NextResponse.json({ success: true });
-//   } catch {
-//     return NextResponse.json({ error: "Failed to save members" }, { status: 500 });
-//   }
-// }
-
